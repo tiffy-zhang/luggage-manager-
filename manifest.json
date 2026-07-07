@@ -1,0 +1,15 @@
+{
+  "name": "行李管理器 / Luggage Manager",
+  "short_name": "行李管理器",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f7f9f9",
+  "theme_color": "#25636f",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

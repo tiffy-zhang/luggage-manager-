@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>行李管理器 / Luggage Manager</title>
+  <meta name="theme-color" content="#25636f">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/icon.svg" alt="" class="brand-icon">
+      <div>
+        <p class="eyebrow">Luggage Manager</p>
+        <input id="projectTitleInput" class="title-input" aria-label="项目标题">
+      </div>
+    </div>
+    <div class="project-tools">
+      <select id="projectSelect" aria-label="切换项目"></select>
+      <button id="newProjectBtn" type="button">新建项目</button>
+      <button id="duplicateProjectBtn" type="button">复制项目</button>
+      <button id="deleteProjectBtn" type="button" class="danger">删除项目</button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="页面标签">
+    <button class="tab active" data-tab="list" type="button">总清单</button>
+    <button class="tab" data-tab="boxes" type="button">箱子视图</button>
+    <button class="tab" data-tab="scenes" type="button">场景视图</button>
+    <button class="tab" data-tab="purchase" type="button">采购/快递</button>
+    <button class="tab" data-tab="templates" type="button">模板库</button>
+    <button class="tab" data-tab="settings" type="button">设置</button>
+  </nav>
+
+  <main>
+    <section id="list" class="view active-view">
+      <div class="toolbar">
+        <button id="addItemBtn" type="button" class="primary">新增物品</button>
+        <input id="searchInput" type="search" placeholder="搜索物品、备注、分类..." aria-label="搜索">
+        <select id="categoryFilter" aria-label="按分类筛选"></select>
+        <select id="boxFilter" aria-label="按箱子筛选"></select>
+      </div>
+      <div class="summary-strip" id="summaryStrip"></div>
+      <div class="table-wrap">
+        <table id="itemsTable">
+          <thead id="itemsHead"></thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="boxes" class="view">
+      <div class="section-head">
+        <h2>箱子/去向</h2>
+        <button id="addBoxBtn" type="button" class="primary">新增箱子</button>
+      </div>
+      <div id="boxCards" class="cards-grid"></div>
+    </section>
+
+    <section id="scenes" class="view">
+      <div class="section-head">
+        <h2>场景视图</h2>
+      </div>
+      <div id="sceneCards" class="cards-grid"></div>
+    </section>
+
+    <section id="purchase" class="view">
+      <div class="section-head">
+        <h2>采购/快递</h2>
+      </div>
+      <div id="purchaseCards" class="cards-grid"></div>
+    </section>
+
+    <section id="templates" class="view">
+      <div class="section-head">
+        <h2>模板库</h2>
+        <button id="addAllTemplatesBtn" type="button">全部加入总清单</button>
+      </div>
+      <div id="templateLibrary" class="template-library"></div>
+    </section>
+
+    <section id="settings" class="view">
+      <div class="settings-grid">
+        <article class="panel">
+          <h2>项目</h2>
+          <label>项目标题
+            <input id="settingsProjectTitle" aria-label="设置页项目标题">
+          </label>
+        </article>
+        <article class="panel">
+          <h2>备份与导出</h2>
+          <div class="stack">
+            <button id="exportJsonBtn" type="button" class="primary">导出备份</button>
+            <label class="file-button">
+              导入备份
+              <input id="importJsonInput" type="file" accept="application/json,.json">
+            </label>
+            <button id="exportCsvBtn" type="button">导出 CSV 表格</button>
+          </div>
+        </article>
+        <article class="panel">
+          <h2>分类</h2>
+          <div id="categoryManager" class="manager-list"></div>
+          <div class="inline-add">
+            <input id="newCategoryInput" placeholder="新增分类">
+            <button id="addCategoryBtn" type="button">添加</button>
+          </div>
+        </article>
+        <article class="panel">
+          <h2>使用场景</h2>
+          <div id="sceneManager" class="manager-list"></div>
+          <div class="inline-add">
+            <input id="newSceneInput" placeholder="新增场景">
+            <button id="addSceneBtn" type="button">添加</button>
+          </div>
+        </article>
+        <article class="panel">
+          <h2>箱子/去向</h2>
+          <div id="boxManager" class="manager-list"></div>
+          <div class="inline-add">
+            <input id="newBoxInput" placeholder="新增箱子/去向">
+            <button id="addSettingsBoxBtn" type="button">添加</button>
+          </div>
+        </article>
+        <article class="panel">
+          <h2>字段显示/隐藏</h2>
+          <div id="fieldManager" class="checkbox-list"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="itemDialog">
+    <form method="dialog" id="itemForm" class="dialog-form">
+      <h2 id="itemDialogTitle">新增物品</h2>
+      <input type="hidden" id="itemId">
+      <div class="form-grid">
+        <label>图片
+          <input id="itemImage" type="file" accept="image/*">
+        </label>
+        <div class="image-preview-box">
+          <img id="imagePreview" alt="图片预览">
+          <button id="clearImageBtn" type="button">移除图片</button>
+        </div>
+        <label>物品名称 <input id="itemName" required></label>
+        <label>数量 <input id="itemQuantity" type="number" min="0" step="1" value="1"></label>
+        <label>分类 <select id="itemCategory"></select></label>
+        <label>重要等级 <select id="itemImportance"></select></label>
+        <label>使用场景 <select id="itemScene"></select></label>
+        <label>箱子/去向 <select id="itemBox"></select></label>
+        <label>来源状态 <select id="itemSource"></select></label>
+        <label>重量kg <input id="itemWeight" type="number" min="0" step="0.01"></label>
+        <label>体积等级 <select id="itemVolume"></select></label>
+        <label class="check-label"><input id="itemPurchased" type="checkbox"> 已购买</label>
+        <label class="check-label"><input id="itemReceived" type="checkbox"> 已收到</label>
+        <label class="check-label"><input id="itemPacked" type="checkbox"> 已装箱</label>
+        <label class="wide">备注 <textarea id="itemNotes" rows="3"></textarea></label>
+      </div>
+      <div class="dialog-actions">
+        <button value="cancel" type="button" id="cancelItemBtn">取消</button>
+        <button id="saveItemBtn" value="default" type="submit" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="emptyStateTemplate">
+    <div class="empty-state">还没有物品，先新增一个吧。</div>
+  </template>
+
+  <script src="templates.js"></script>
+  <script src="storage.js"></script>
+  <script src="export.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
