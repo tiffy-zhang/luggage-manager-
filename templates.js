@@ -13,6 +13,7 @@ window.LuggageDefaults = {
   sourceStatus: ["已有", "待购买", "已下单", "快递中", "到达后购买", "不需要"],
   volumeLevels: ["小", "中", "大", "超大"],
   fields: [
+    { key: "select", label: "选择", width: 64, visible: true, locked: true },
     { key: "image", label: "图片", width: 82, visible: true },
     { key: "name", label: "物品名称", width: 180, visible: true },
     { key: "quantity", label: "数量", width: 76, visible: true },

@@ -3,8 +3,8 @@
   "short_name": "行李管理器",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f7f9f9",
-  "theme_color": "#25636f",
+  "background_color": "#f3faff",
+  "theme_color": "#8ccdf5",
   "icons": [
     {
       "src": "assets/icon.svg",

@@ -5,6 +5,7 @@
   let state;
   let imageDraft = "";
   let saveTimer = null;
+  let selectedIds = new Set();
 
   const els = {
     title: $("#projectTitleInput"),
@@ -19,6 +20,13 @@
     head: $("#itemsHead"),
     body: $("#itemsBody"),
     summary: $("#summaryStrip"),
+    bulkPacked: $("#bulkPackedBtn"),
+    bulkPurchased: $("#bulkPurchasedBtn"),
+    bulkReceived: $("#bulkReceivedBtn"),
+    bulkBox: $("#bulkBoxSelect"),
+    bulkScene: $("#bulkSceneSelect"),
+    bulkDelete: $("#bulkDeleteBtn"),
+    selectionCount: $("#selectionCount"),
     dialog: $("#itemDialog"),
     form: $("#itemForm"),
     itemDialogTitle: $("#itemDialogTitle"),
@@ -89,7 +97,13 @@
       scheduleSave();
     });
 
-    els.addItem.addEventListener("click", () => openItemDialog());
+    els.addItem.addEventListener("click", addBlankItem);
+    els.bulkPacked.addEventListener("click", () => bulkSet("packed", true));
+    els.bulkPurchased.addEventListener("click", () => bulkSet("purchased", true));
+    els.bulkReceived.addEventListener("click", () => bulkSet("received", true));
+    els.bulkBox.addEventListener("change", () => bulkSetFromSelect("box", els.bulkBox));
+    els.bulkScene.addEventListener("change", () => bulkSetFromSelect("scene", els.bulkScene));
+    els.bulkDelete.addEventListener("click", bulkDelete);
     els.search.addEventListener("input", renderList);
     els.categoryFilter.addEventListener("change", renderList);
     els.boxFilter.addEventListener("change", renderList);
@@ -163,33 +177,47 @@
     const project = currentProject();
     fillSelect(els.categoryFilter, ["全部分类", ...project.categories], "全部分类");
     fillSelect(els.boxFilter, ["全部箱子", ...project.boxes.map((box) => box.name)], "全部箱子");
+    fillSelect(els.bulkBox, ["批量改箱子/去向", ...project.boxes.map((box) => box.name)], "批量改箱子/去向");
+    fillSelect(els.bulkScene, ["批量改使用场景", ...project.scenes], "批量改使用场景");
   }
 
   function renderList() {
     const project = currentProject();
     const fields = visibleFields(project);
+    selectedIds = new Set(Array.from(selectedIds).filter((id) => project.items.some((item) => item.id === id)));
     renderSummary();
     els.head.innerHTML = `<tr>${fields.map((field) => (
-      `<th class="resizable" data-key="${field.key}" style="width:${field.width || 120}px">${escapeHtml(field.label)}<span class="resize-handle" data-key="${field.key}"></span></th>`
+      `<th class="resizable" data-key="${field.key}" style="width:${field.width || 120}px">${renderHeader(field)}<span class="resize-handle" data-key="${field.key}"></span></th>`
     )).join("")}</tr>`;
     bindColumnResize();
+    bindSelectAll();
 
     const items = filteredItems();
     if (items.length === 0) {
       els.body.innerHTML = `<tr><td colspan="${fields.length}">${$("#emptyStateTemplate").innerHTML}</td></tr>`;
+      updateBulkBar();
       return;
     }
 
     els.body.innerHTML = items.map((item) => (
-      `<tr>${fields.map((field) => `<td style="width:${field.width || 120}px">${renderCell(item, field.key)}</td>`).join("")}</tr>`
+      `<tr class="${selectedIds.has(item.id) ? "is-selected" : ""}">${fields.map((field) => `<td class="${field.key === "select" ? "select-cell" : ""}" style="width:${field.width || 120}px">${renderCell(item, field.key)}</td>`).join("")}</tr>`
     )).join("");
 
-    els.body.querySelectorAll("[data-edit]").forEach((button) => {
-      button.addEventListener("click", () => openItemDialog(button.dataset.edit));
-    });
+    bindInlineControls();
     els.body.querySelectorAll("[data-delete]").forEach((button) => {
       button.addEventListener("click", () => deleteItem(button.dataset.delete));
     });
+    els.body.querySelectorAll("[data-edit]").forEach((button) => {
+      button.addEventListener("click", () => openItemDialog(button.dataset.edit));
+    });
+    updateBulkBar();
+  }
+
+  function renderHeader(field) {
+    if (field.key !== "select") return escapeHtml(field.label);
+    const items = filteredItems();
+    const allSelected = items.length > 0 && items.every((item) => selectedIds.has(item.id));
+    return `<input id="selectAllItems" class="inline-check" type="checkbox" aria-label="全选物品" ${allSelected ? "checked" : ""}>`;
   }
 
   function visibleFields(project) {
@@ -209,17 +237,92 @@
   }
 
   function renderCell(item, key) {
-    const boolCell = (value) => `<span class="status-pill ${value ? "ok" : ""}">${value ? "是" : "否"}</span>`;
-    if (key === "image") {
-      return item.image ? `<img class="thumb" src="${item.image}" alt="">` : `<span class="thumb placeholder">无图</span>`;
+    const project = currentProject();
+    const textInput = (field, type = "text") => `<input class="inline-control" type="${type}" value="${escapeAttr(item[field] ?? "")}" data-inline="${item.id}" data-field="${field}">`;
+    const boolCell = (field) => `<input class="inline-check" type="checkbox" ${item[field] ? "checked" : ""} data-inline="${item.id}" data-field="${field}" aria-label="${escapeAttr(field)}">`;
+    const select = (field, values) => `<select class="inline-control" data-inline="${item.id}" data-field="${field}">${values.map((value) => (
+      `<option value="${escapeAttr(value)}"${item[field] === value ? " selected" : ""}>${escapeHtml(value)}</option>`
+    )).join("")}</select>`;
+    if (key === "select") {
+      return `<input class="inline-check item-select" type="checkbox" data-select-item="${item.id}" ${selectedIds.has(item.id) ? "checked" : ""} aria-label="选择 ${escapeAttr(item.name || "物品")}">`;
     }
-    if (key === "purchased") return boolCell(item.purchased);
-    if (key === "received") return boolCell(item.received);
-    if (key === "packed") return boolCell(item.packed);
+    if (key === "image") {
+      return `<label class="image-picker">${item.image ? `<img class="thumb" src="${item.image}" alt="">` : `<span class="thumb placeholder">加图</span>`}<input type="file" accept="image/*" data-image-item="${item.id}"></label>`;
+    }
+    if (key === "name") return textInput("name");
+    if (key === "quantity") return textInput("quantity", "number");
+    if (key === "category") return select("category", project.categories);
+    if (key === "importance") return select("importance", LuggageDefaults.importance);
+    if (key === "scene") return select("scene", project.scenes);
+    if (key === "box") return select("box", project.boxes.map((box) => box.name));
+    if (key === "sourceStatus") return select("sourceStatus", LuggageDefaults.sourceStatus);
+    if (key === "weight") return textInput("weight", "number");
+    if (key === "volume") return select("volume", LuggageDefaults.volumeLevels);
+    if (key === "purchased") return boolCell("purchased");
+    if (key === "received") return boolCell("received");
+    if (key === "packed") return boolCell("packed");
+    if (key === "notes") return textInput("notes");
     if (key === "actions") {
-      return `<div class="row-actions"><button type="button" data-edit="${item.id}">编辑</button><button type="button" class="danger" data-delete="${item.id}">删除</button></div>`;
+      return `<div class="row-actions"><button type="button" data-edit="${item.id}">详细</button><button type="button" class="danger" data-delete="${item.id}">删除</button></div>`;
     }
     return escapeHtml(item[key] == null ? "" : item[key]);
+  }
+
+  function bindInlineControls() {
+    els.body.querySelectorAll("[data-select-item]").forEach((input) => {
+      input.addEventListener("change", () => {
+        if (input.checked) selectedIds.add(input.dataset.selectItem);
+        else selectedIds.delete(input.dataset.selectItem);
+        renderList();
+      });
+    });
+
+    els.body.querySelectorAll("[data-inline]").forEach((control) => {
+      const eventName = control.tagName === "INPUT" && control.type !== "checkbox" ? "input" : "change";
+      control.addEventListener(eventName, () => {
+        updateInlineItem(control);
+      });
+    });
+
+    els.body.querySelectorAll("[data-image-item]").forEach((input) => {
+      input.addEventListener("change", handleInlineImageUpload);
+    });
+  }
+
+  function bindSelectAll() {
+    const checkbox = $("#selectAllItems");
+    if (!checkbox) return;
+    checkbox.addEventListener("change", () => {
+      filteredItems().forEach((item) => {
+        if (checkbox.checked) selectedIds.add(item.id);
+        else selectedIds.delete(item.id);
+      });
+      renderList();
+    });
+  }
+
+  function updateInlineItem(control) {
+    const item = currentProject().items.find((candidate) => candidate.id === control.dataset.inline);
+    if (!item) return;
+    const field = control.dataset.field;
+    if (control.type === "checkbox") item[field] = control.checked;
+    else if (["quantity", "weight"].includes(field)) item[field] = Number(control.value || 0);
+    else item[field] = control.value;
+    item.updatedAt = new Date().toISOString();
+    touch();
+    renderSummary();
+    renderBoxes();
+    renderScenes();
+    renderPurchase();
+    scheduleSave();
+  }
+
+  function updateBulkBar() {
+    const count = selectedIds.size;
+    els.selectionCount.textContent = count ? `已选择 ${count} 件` : "未选择";
+    [els.bulkPacked, els.bulkPurchased, els.bulkReceived, els.bulkDelete, els.bulkBox, els.bulkScene].forEach((control) => {
+      control.disabled = count === 0;
+    });
   }
 
   function renderSummary() {
@@ -320,13 +423,98 @@
     scheduleSave();
   }
 
+  function makeBlankItem() {
+    return {
+      id: LuggageStorage.uid("item"),
+      image: "",
+      name: "新物品",
+      quantity: 1,
+      category: currentProject().categories[0] || "其他",
+      importance: "中",
+      scene: "待定",
+      box: currentProject().boxes.find((box) => box.name === "待定")?.name || currentProject().boxes[0]?.name || "待定",
+      sourceStatus: "已有",
+      weight: 0,
+      volume: "中",
+      purchased: false,
+      received: false,
+      packed: false,
+      notes: "",
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function addBlankItem() {
+    const item = makeBlankItem();
+    currentProject().items.unshift(item);
+    selectedIds = new Set([item.id]);
+    touch();
+    render();
+    scheduleSave();
+    requestAnimationFrame(() => {
+      const input = els.body.querySelector(`[data-inline="${item.id}"][data-field="name"]`);
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+  }
+
   function deleteItem(id) {
     if (!confirm("确认删除这个物品吗？")) return;
     const project = currentProject();
     project.items = project.items.filter((item) => item.id !== id);
+    selectedIds.delete(id);
     touch();
     render();
     scheduleSave();
+  }
+
+  function bulkSet(field, value) {
+    const ids = new Set(selectedIds);
+    currentProject().items.forEach((item) => {
+      if (ids.has(item.id)) {
+        item[field] = value;
+        item.updatedAt = new Date().toISOString();
+      }
+    });
+    touch();
+    render();
+    scheduleSave();
+  }
+
+  function bulkSetFromSelect(field, select) {
+    const value = select.value;
+    if (!selectedIds.size || value.startsWith("批量改")) return;
+    bulkSet(field, value);
+  }
+
+  function bulkDelete() {
+    const count = selectedIds.size;
+    if (!count || !confirm(`确认删除已选择的 ${count} 件物品吗？`)) return;
+    const ids = new Set(selectedIds);
+    const project = currentProject();
+    project.items = project.items.filter((item) => !ids.has(item.id));
+    selectedIds.clear();
+    touch();
+    render();
+    scheduleSave();
+  }
+
+  function handleInlineImageUpload(event) {
+    const file = event.target.files[0];
+    const item = currentProject().items.find((candidate) => candidate.id === event.target.dataset.imageItem);
+    if (!file || !item) return;
+    const reader = new FileReader();
+    reader.onload = () => resizeImage(reader.result).then((dataUrl) => {
+      item.image = dataUrl;
+      item.updatedAt = new Date().toISOString();
+      touch();
+      renderList();
+      scheduleSave();
+    });
+    reader.readAsDataURL(file);
   }
 
   function handleImageUpload(event) {

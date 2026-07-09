@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>行李管理器 / Luggage Manager</title>
-  <meta name="theme-color" content="#25636f">
+  <meta name="theme-color" content="#8ccdf5">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -38,7 +38,14 @@
   <main>
     <section id="list" class="view active-view">
       <div class="toolbar">
-        <button id="addItemBtn" type="button" class="primary">新增物品</button>
+        <button id="addItemBtn" type="button" class="primary">新增一行</button>
+        <button id="bulkPackedBtn" type="button" disabled>批量已装箱</button>
+        <button id="bulkPurchasedBtn" type="button" disabled>批量已购买</button>
+        <button id="bulkReceivedBtn" type="button" disabled>批量已收到</button>
+        <select id="bulkBoxSelect" aria-label="批量修改箱子/去向" disabled></select>
+        <select id="bulkSceneSelect" aria-label="批量修改使用场景" disabled></select>
+        <button id="bulkDeleteBtn" type="button" class="danger" disabled>批量删除</button>
+        <span id="selectionCount" class="selection-count">未选择</span>
         <input id="searchInput" type="search" placeholder="搜索物品、备注、分类..." aria-label="搜索">
         <select id="categoryFilter" aria-label="按分类筛选"></select>
         <select id="boxFilter" aria-label="按箱子筛选"></select>
